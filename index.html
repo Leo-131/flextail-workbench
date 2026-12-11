@@ -190,6 +190,33 @@ th.sorted{color:var(--green)}
 .dhead h3{margin:2px 0 0;font-size:15px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#16241d;border:1px solid #2b5c45;color:#d9f5e5;padding:8px 16px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.18s;z-index:90}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* interactive v2 */
+.railmin .rail{width:56px;flex:0 0 56px}
+.railmin .rbtn{width:44px;height:44px}
+.railmin .rbtn span{display:none}
+.railmin .brand{font-size:0;letter-spacing:0}
+.pop{display:none;position:fixed;top:56px;right:22px;width:268px;background:#101313;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;z-index:45;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.pop.on{display:block}
+.pop h4{margin:0 0 6px;font-size:10.5px;color:var(--dim);letter-spacing:.1em}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:12px;border-top:1px solid #1a1e1e}
+.seg{display:flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden}
+.seg button{padding:3px 9px;font-size:11px;color:#9aa3a3}
+.seg button.on{background:#15221b;color:#cfe9dc}
+.popsel{padding:3px 6px;font-size:11.5px;width:112px;background:#0d1010;border:1px solid var(--line2);border-radius:6px;color:var(--txt)}
+.pfoot{margin-top:6px;font-size:10.5px;color:var(--dim)}
+.compact .wrap{padding-top:14px}
+.compact .card{padding:12px 14px}
+.compact .card+.card,.compact section+section{margin-top:10px}
+.hidefoot .footer{display:none}
+.compose .goal{width:100%;min-height:118px;resize:vertical;font-size:13px;line-height:1.6;padding:12px;border-radius:10px;border:1px solid var(--line2);background:#0d1010;color:var(--txt);font-family:inherit}
+.compose .grid3{display:grid;grid-template-columns:1.4fr .6fr .9fr;gap:12px;margin-top:12px}
+.compose .inp{width:100%}
+.compose .brief{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.65;background:#0c0f0f;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:280px;overflow:auto;margin:0}
+.lockov{display:none;backdrop-filter:blur(10px);background:rgba(5,6,6,.88)}
+.lockov.on{display:flex}
+.job{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid #1a1e1e}
+.job:first-child{border-top:0}
+@media (max-width:760px){.compose .grid3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -203,16 +230,26 @@ th.sorted{color:var(--green)}
     <header class="topbar">
       <div class="tb-l"><b>FLEXTAIL WORKSPACE</b> &nbsp;·&nbsp; 客户开发系统</div>
       <div class="tb-r">
-        <button class="chip" title="视图内搜索">快速前往 <kbd>Ctrl K</kbd></button>
+        <button class="chip" id="btnRail">收起导航</button>
+        <button class="chip" id="btnPal" title="视图内搜索">快捷前往 <kbd>Ctrl K</kbd></button>
+        <button class="chip" id="btnDisp">显示选项</button>
         <button class="chip" id="btnPrint">导出 / 打印</button>
-        <button class="lock">锁定工作台</button>
+        <button class="lock" id="btnLock">锁定工作台</button>
       </div>
     </header>
     <main id="view" class="wrap"></main>
   </div>
 </div>
 
+<div id="disp" class="pop">
+  <h4>显示选项</h4>
+  <div class="prow"><span>布局密度</span><div class="seg"><button data-dens="comfy">舒适</button><button data-dens="compact">紧凑</button></div></div>
+  <div class="prow"><span>默认视图</span><select id="selHome" class="popsel"></select></div>
+  <div class="prow"><span>页脚数据来源</span><label class="sw"><input type="checkbox" id="chkFoot"> 显示</label></div>
+  <div class="pfoot">设置只保存在本机浏览器</div>
+</div>
 <div id="gate" class="gate"><div class="gcard"><h2>FLEXTAIL WORKSPACE</h2><p class="note">云端工作台 · 客户数据在浏览器本地解密，不上传</p><input id="gatePw" class="inp" type="password" placeholder="访问口令" autocomplete="current-password"><button id="gateGo" class="btn">进入工作台</button><p id="gateMsg" class="note" style="min-height:16px"></p></div></div>
+<div id="lock" class="gate lockov"><div class="gcard"><h2>工作台已锁定</h2><p class="note" id="lockMsg">输入访问口令解锁</p><input id="lockPw" class="inp" type="password" placeholder="访问口令"><button id="lockGo" class="btn">解锁</button></div></div>
 <div id="palette" class="ovl"><div class="pcard"><input id="palInput" class="inp" placeholder="搜索客户 / 视图 / 月份…（Ctrl K）"><div id="palList"></div><div class="pfoot">↑↓ 选择 · Enter 打开 · Esc 关闭</div></div></div>
 <aside id="drawer" class="drawer"></aside>
 <div id="toast" class="toast"></div>
@@ -227,6 +264,7 @@ var state = { view: 'reports', month: store('month', '2026-11'), q: '', country:
 var NAV = [
   ['overview', '概览', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
   ['reports', '报表', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+  ['compose', '工作台', 'M22 2L11 13M22 2l-7 20-4-9-9-4z'],
   ['leads', '客户', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9'],
   ['records', '记录', 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5'],
   ['todo', '待办', 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9'],
@@ -262,7 +300,7 @@ function gotoView(v, extra) {
 function parseHash() {
   var h = (location.hash || '').replace(/^#\/?/, '');
   var parts = h.split('?'); var name = parts[0]; var qs = parts[1] || '';
-  var ids = ['overview', 'reports', 'leads', 'records', 'todo', 'assets'];
+  var ids = ['overview', 'reports', 'compose', 'leads', 'records', 'todo', 'assets'];
   if (ids.indexOf(name) >= 0) state.view = name;
   qs.split('&').forEach(function (kv) {
     var p = kv.split('='); var k = p[0]; var v = decodeURIComponent(p[1] || '');
@@ -471,6 +509,83 @@ function assetsView() {
     '<div class="hr"></div><div class="note">刷新：<span class="mono">node E:/DSH/flextail-dashboard/build.mjs</span><br>云端发布：<span class="mono">node E:/DSH/flextail-dashboard/build-cloud.mjs</span></div></div></section>' + footer();
 }
 
+/* ---------- compose (开发工作台) ---------- */
+var REGIONS = ['GCC / 海湾六国', '东南亚空缺地区', '新加坡', '马来西亚 / 印尼', '欧洲', '自定义（见目标描述）'];
+var TYPES = ['仅研究与核验', '研究 + 草稿（不发送）', '真实联系（需授权）'];
+function composeDraft() { return store('draft', { goal: '', region: REGIONS[0], qty: 10, type: TYPES[0], auth: false }); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function nowStamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function jobBrief(o) {
+  return '# Codex 开发任务｜' + (o.goal || '').slice(0, 42) + '\n' +
+    '- 生成：' + o.at + '\n- 目标区域：' + o.region + '\n- 目标数量：' + o.qty + ' 家\n- 任务类型：' + o.type + '\n- 授权真实联系：' + (o.auth ? '是（仍需逐条人工复核）' : '否') + '\n\n' +
+    '## 目标与要求\n' + o.goal + '\n\n' +
+    '## 去重与边界\n- 与已确认触达 131 家、初筛 782 家、待核验 746 家交叉去重，不重复触达。\n- 仅用公开渠道：官网联系页 / 公开商务邮箱 / 企业社交账号；不抓取私人邮箱。\n- 未经授权不发送任何消息；发送须通过 区域·ICP·公司·集团 四重去重与人工核验。\n\n' +
+    '## 每条输出字段\n公司 / 域名 / 国家 / 决策人角色 / 公开联系入口 / 合作入口（wholesale·dealer·partnership）/ 证据链接';
+}
+function readComposeForm() {
+  var d = composeDraft();
+  var goal = ($('#cGoal') || {}).value; if (goal != null) d.goal = goal;
+  var rg = $('#cRegion'); if (rg) d.region = rg.value;
+  var qy = $('#cQty'); if (qy) d.qty = Math.max(1, Math.min(50, parseInt(qy.value, 10) || 1));
+  var ty = $('#cType'); if (ty) d.type = ty.value;
+  var au = $('#cAuth'); if (au) d.auth = au.checked;
+  save('draft', d); return d;
+}
+function buildBrief() {
+  var d = readComposeForm();
+  if (!d.goal || d.goal.trim().length < 10) { $('#cMsg').textContent = '目标与要求至少 10 个字'; return null; }
+  if (d.type === TYPES[2] && !d.auth) { $('#cMsg').textContent = '真实联系任务需勾选授权'; return null; }
+  var o = { goal: d.goal.trim(), region: d.region, qty: d.qty, type: d.type, auth: d.auth, at: nowStamp() };
+  var brief = jobBrief(o);
+  save('brief', brief);
+  $('#cBrief').textContent = brief; $('#cMsg').textContent = '已生成';
+  return { o: o, brief: brief };
+}
+function composeView() {
+  var d = composeDraft(); var jobs = store('jobs', []);
+  var brief = store('brief', '填写目标后点击“生成简报”，这里出现可直接粘贴到 Codex 的任务文本。');
+  return crumb(['开发工作台', 'Codex 任务']) + '<h1>开发工作台</h1><div class="sub">把业务目标变成可核验的行动 · 生成任务简报，粘贴到 Codex 执行</div>' +
+    '<section class="card compose" style="margin-top:16px">' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div class="hint">YOUR NEXT MOVE</div><h3 style="margin:2px 0 0">具体客户开发需求目标</h3></div><span class="tag p2">在线查看 · 未连接发信执行器</span></div>' +
+    '<div style="margin-top:14px"><div class="small" style="margin-bottom:6px">目标与要求</div><textarea class="goal" id="cGoal" placeholder="例如：寻找 GCC 的户外零售连锁与分销商，优先有露营装备采购团队的客户。">' + esc(d.goal || '') + '</textarea></div>' +
+    '<div class="grid3"><div><div class="small" style="margin-bottom:6px">目标区域</div><select class="inp" id="cRegion">' + REGIONS.map(function (r) { return '<option' + (r === d.region ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select></div>' +
+    '<div><div class="small" style="margin-bottom:6px">目标数量</div><input class="inp" id="cQty" type="number" min="1" max="50" value="' + esc(d.qty) + '"></div>' +
+    '<div><div class="small" style="margin-bottom:6px">任务类型</div><select class="inp" id="cType">' + TYPES.map(function (x) { return '<option' + (x === d.type ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div></div>' +
+    '<label class="chk" style="margin-top:12px;display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" id="cAuth"' + (d.auth ? ' checked' : '') + '> 授权按此目标真实联系客户（仍需逐条人工复核；未授权只做研究与草稿）</label>' +
+    '<div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn" id="cSubmit">提交给 Codex ↗</button><button class="btn ghost" id="cBuild">生成简报</button><button class="btn ghost" id="cCopy">复制</button><button class="btn ghost" id="cDl">下载 .md</button><span class="note" id="cMsg" style="margin-left:auto"></span></div>' +
+    '<pre class="brief" id="cBrief" style="margin-top:14px">' + esc(brief) + '</pre>' +
+    '</section>' +
+    '<section class="card" style="margin-top:14px"><h3>最近提交 · ' + jobs.length + '</h3><div class="list">' + (jobs.length ? jobs.map(function (j) {
+      return '<div class="job"><div class="b"><b>' + esc(j.goal.slice(0, 46)) + '</b><div class="small">' + esc(j.at) + ' · ' + esc(j.region) + ' · ' + j.qty + ' 家 · ' + esc(j.type) + (j.auth ? ' · 已授权' : '') + '</div></div><div style="display:flex;gap:6px"><button class="btn ghost" data-jobcopy="' + j.id + '">复制</button><button class="btn ghost" data-jobdel="' + j.id + '">删除</button></div></div>';
+    }).join('') : '<div class="empty">还没有提交记录</div>') + '</div></section>' + footer();
+}
+
+/* ---------- lock & display options ---------- */
+function lockNow() {
+  var l = $('#lock'); if (!l) return;
+  l.classList.add('on');
+  var inp = $('#lockPw'), msg = $('#lockMsg');
+  if (EMB) { inp.style.display = 'none'; msg.textContent = '本地单文件工作台：数据已内嵌，点击解锁继续。'; $('#lockGo').textContent = '解锁'; $('#lockGo').focus(); return; }
+  inp.style.display = ''; inp.value = ''; msg.textContent = '输入访问口令解锁（与进入工作台同一口令）'; $('#lockGo').textContent = '解锁'; inp.focus();
+}
+function applyPrefs() {
+  var min = store('rail', 0); var dense = store('dens', 'comfy') === 'compact'; var foot = store('foot', 1) !== 0;
+  document.body.classList.toggle('railmin', !!min);
+  document.body.classList.toggle('compact', dense);
+  document.body.classList.toggle('hidefoot', !foot);
+  var b = $('#btnRail'); if (b) b.textContent = min ? '展开导航' : '收起导航';
+}
+function openDisp(force) {
+  var p = $('#disp'); var on = force != null ? force : !p.classList.contains('on');
+  p.classList.toggle('on', on);
+  if (on) {
+    var sel = $('#selHome');
+    sel.innerHTML = NAV.map(function (n) { return '<option value="' + n[0] + '"' + (store('home', 'reports') === n[0] ? ' selected' : '') + '>' + n[1] + '</option>'; }).join('');
+    $('#chkFoot').checked = store('foot', 1) !== 0;
+$$('#disp [data-dens]').forEach(function (b) { b.classList.toggle('on', (store('dens', 'comfy') === 'compact' ? 'compact' : 'comfy') === b.getAttribute('data-dens')); });
+  }
+}
+
 /* ---------- drawer / palette ---------- */
 function openDrawer(rec) {
   var r = rec;
@@ -494,6 +609,9 @@ function paletteItems() {
   months().forEach(function (m) { items.push({ t: m.title + ' 月报', s: '报表', act: function () { state.month = m.key; save('month', m.key); gotoView('reports'); } }); });
   DATA.records.forEach(function (r) { items.push({ t: r.c, s: r.g + ' · ' + chName(r.ch), rec: r, act: function () { openDrawer(r); } }); });
   DATA.candidates.forEach(function (c) { items.push({ t: c.name, s: '候选 · ' + c.country, act: function () { gotoView('leads', { leadQ: c.name }); } }); });
+  items.push({ t: '锁定工作台', s: '操作', act: function () { lockNow(); } });
+  items.push({ t: '显示选项', s: '操作', act: function () { openDisp(true); } });
+  items.push({ t: '生成开发任务简报', s: '操作', act: function () { gotoView('compose'); } });
   return items;
 }
 var PAL = null;
@@ -518,6 +636,20 @@ function bindCommon() {
     var t = e.target;
     var b;
     if ((b = t.closest('[data-copy]'))) { copyText(b.getAttribute('data-copy')); return; }
+    if ((b = t.closest('[data-jobcopy]'))) { var jc = store('jobs', []).filter(function (j) { return j.id === b.getAttribute('data-jobcopy'); })[0]; if (jc) copyText(jc.brief); return; }
+    if ((b = t.closest('[data-jobdel]'))) { save('jobs', store('jobs', []).filter(function (j) { return j.id !== b.getAttribute('data-jobdel'); })); render(); return; }
+    if ((b = t.closest('#btnRail'))) { save('rail', store('rail', 0) ? 0 : 1); applyPrefs(); return; }
+    if ((b = t.closest('#btnDisp'))) { openDisp(); return; }
+    if ((b = t.closest('#btnLock'))) { lockNow(); return; }
+    if ((b = t.closest('#btnPal'))) { openPalette(); return; }
+    if (!t.closest('#disp') && !t.closest('#btnDisp')) { var dp = $('#disp'); if (dp) dp.classList.remove('on'); }
+    if ((b = t.closest('#lockGo'))) {
+      if (EMB) { $('#lock').classList.remove('on'); return; }
+      var lp = ($('#lockPw').value || ''); if (!lp) return;
+      $('#lockMsg').textContent = '校验中…';
+      unlock(lp).then(function (ok) { if (ok) { $('#lock').classList.remove('on'); } else { $('#lockMsg').textContent = '口令不正确'; } });
+      return;
+    }
     if ((b = t.closest('[data-view]'))) { gotoView(b.getAttribute('data-view')); return; }
     if ((b = t.closest('[data-ch]'))) { gotoView('records', { channel: b.getAttribute('data-ch'), country: '', q: '' }); return; }
     if ((b = t.closest('[data-co]'))) { gotoView('records', { channel: '', country: b.getAttribute('data-co'), q: '' }); return; }
@@ -584,6 +716,16 @@ function bindView() {
       var items = store('todo', DEFAULT_TODO); items.push({ id: 't' + Date.now(), prio: 'P3', text: txt, desc: '手动添加', file: '', done: false }); save('todo', items); render();
     };
   }
+  if (v === 'compose') {
+    var cb = $('#cBuild'); if (cb) cb.onclick = function () { buildBrief(); };
+    var cs = $('#cSubmit'); if (cs) cs.onclick = function () {
+      var r = buildBrief(); if (!r) return;
+      var jobs = store('jobs', []); jobs.unshift({ id: 'j' + Date.now(), goal: r.o.goal, region: r.o.region, qty: r.o.qty, type: r.o.type, auth: r.o.auth, at: r.o.at, brief: r.brief });
+      jobs = jobs.slice(0, 8); save('jobs', jobs); save('brief', r.brief); render(); toast('任务简报已生成，可复制到 Codex 执行');
+    };
+    var cc = $('#cCopy'); if (cc) cc.onclick = function () { copyText(store('brief', '')); toast('已复制任务简报'); };
+    var cd = $('#cDl'); if (cd) cd.onclick = function () { download('codex-task-' + Date.now() + '.md', store('brief', ''), 'text/markdown;charset=utf-8'); };
+  }
   if (v === 'assets') {
     var s1 = $('#copySha'); if (s1) s1.onclick = function () { copyText('26734da6e89d6c3e1c1aa7cf3958a8d8628bc47e50de03d932659ea622e618da'); };
     var s2 = $('#copyRestore'); if (s2) s2.onclick = function () { copyText('openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in flextail-root-2026-12-10.tar.enc -out root.tar'); };
@@ -594,7 +736,7 @@ function bindView() {
 }
 
 function render() {
-  var views = { reports: reportView, overview: overviewView, leads: leadsView, records: recordsView, todo: todoView, assets: assetsView };
+  var views = { reports: reportView, overview: overviewView, compose: composeView, leads: leadsView, records: recordsView, todo: todoView, assets: assetsView };
   rail();
   $('#view').innerHTML = (views[state.view] || reportView)();
   bindView();
@@ -603,8 +745,13 @@ function render() {
 
 function start() {
   parseHash();
+  applyPrefs();
+  var home = store('home', null); if (home && !location.hash) state.view = home;
   bindCommon();
   $('#btnPrint').onclick = function () { window.print(); };
+  var sel = $('#selHome'); if (sel) sel.onchange = function () { save('home', sel.value); state.view = sel.value; gotoView(sel.value); };
+  var cf = $('#chkFoot'); if (cf) cf.onchange = function () { save('foot', cf.checked ? 1 : 0); applyPrefs(); };
+$$('#disp [data-dens]').forEach(function (b) { b.onclick = function () { save('dens', b.getAttribute('data-dens')); applyPrefs(); openDisp(true); }; });
   $('#palInput').oninput = function () { renderPalette($('#palInput').value); };
   rail(); render();
   closePalette(); closeDrawer();
