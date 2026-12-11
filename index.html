@@ -512,6 +512,62 @@ function assetsView() {
 /* ---------- compose (开发工作台) ---------- */
 var REGIONS = ['GCC / 海湾六国', '东南亚空缺地区', '新加坡', '马来西亚 / 印尼', '欧洲', '自定义（见目标描述）'];
 var TYPES = ['仅研究与核验', '研究 + 草稿（不发送）', '真实联系（需授权）'];
+var DSH_BASE = (location.port === '8791') ? '' : 'http://127.0.0.1:8791';
+var dshTimer = null;
+function dshReq(path, opt) {
+  var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 4000);
+  var o = opt || {};
+  o.signal = ctl.signal;
+  return fetch(DSH_BASE + path, o).then(function (r) {
+    clearTimeout(t);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+function dshTag(on) {
+  var t = $('#cDshTag'); if (!t) return;
+  t.textContent = on ? 'DSH 已接入 · 队列运行中' : 'DSH 未连接 · 本地桥接未启动';
+  t.style.color = on ? '#57d78d' : '#e2b055';
+  t.style.borderColor = on ? 'rgba(87,215,141,.4)' : 'rgba(226,176,85,.4)';
+  var b = $('#cDshSubmit'); if (b) b.disabled = !on;
+}
+function taskRow(t) {
+  var done = t.status === 'done';
+  var sum = t.result && t.result.summary ? '<div class="small" style="margin-top:4px">' + esc(t.result.summary) + '</div>' : '';
+  return '<div class="job"><div class="b"><b>' + esc((t.goal || '').slice(0, 52)) + '</b><div class="small">' + esc(t.createdAt) + ' · ' + esc(t.region) + ' · ' + t.qty + ' 家 · ' + esc(t.type) + '</div>' + sum + '</div><span class="tag" style="color:' + (done ? '#57d78d' : '#e2b055') + '">' + (done ? '已完成' : '待 DSH 处理') + '</span></div>';
+}
+function dshLoad() {
+  dshReq('/api/health').then(function () {
+    dshTag(true);
+    return dshReq('/api/tasks');
+  }).then(function (j) {
+    var list = $('#cDshList'); if (!list) return;
+    var ts = (j && j.tasks) || [];
+    var c = $('#cDshCount'); if (c) c.textContent = ts.length;
+    list.innerHTML = ts.length ? ts.map(taskRow).join('') : '<div class="empty">队列为空 · 提交后 DSH 取走执行</div>';
+  }).catch(function () { dshTag(false); });
+}
+function dshTick() {
+  if (!$('#cDshList')) { if (dshTimer) { clearInterval(dshTimer); dshTimer = null; } return; }
+  dshLoad();
+}
+function dshStart() {
+  if (dshTimer) clearInterval(dshTimer);
+  dshLoad();
+  dshTimer = setInterval(dshTick, 5000);
+}
+function submitDsh() {
+  var r = buildBrief(); if (!r) return;
+  var msg = $('#cMsg'); if (msg) msg.textContent = '提交中…';
+  dshReq('/api/task', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ goal: r.o.goal, region: r.o.region, qty: r.o.qty, type: r.o.type, auth: r.o.auth, brief: r.brief }) }).then(function (t) {
+    if (msg) msg.textContent = '已入队 ' + t.id;
+    var jobs = store('jobs', []);
+    jobs.unshift({ id: 'j' + Date.now(), goal: r.o.goal, region: r.o.region, qty: r.o.qty, type: r.o.type, auth: r.o.auth, at: r.o.at, brief: r.brief, dsh: t.id });
+    save('jobs', jobs.slice(0, 8));
+    toast('已提交 DSH 队列：' + t.id);
+    dshLoad();
+  }).catch(function () { if (msg) msg.textContent = 'DSH 未连接'; toast('DSH 桥接未启动：node E:/DSH/flextail-dashboard/bridge.mjs'); });
+}
 function composeDraft() { return store('draft', { goal: '', region: REGIONS[0], qty: 10, type: TYPES[0], auth: false }); }
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function nowStamp() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -544,20 +600,21 @@ function buildBrief() {
 function composeView() {
   var d = composeDraft(); var jobs = store('jobs', []);
   var brief = store('brief', '填写目标后点击“生成简报”，这里出现可直接粘贴到 Codex 的任务文本。');
-  return crumb(['开发工作台', 'Codex 任务']) + '<h1>开发工作台</h1><div class="sub">把业务目标变成可核验的行动 · 生成任务简报，粘贴到 Codex 执行</div>' +
+  return crumb(['开发工作台', 'Codex 任务']) + '<h1>开发工作台</h1><div class="sub">把业务目标变成可核验的行动 · 提交到 DSH 队列执行，或生成简报复制到 Codex</div>' +
     '<section class="card compose" style="margin-top:16px">' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div class="hint">YOUR NEXT MOVE</div><h3 style="margin:2px 0 0">具体客户开发需求目标</h3></div><span class="tag p2">在线查看 · 未连接发信执行器</span></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div class="hint">YOUR NEXT MOVE</div><h3 style="margin:2px 0 0">具体客户开发需求目标</h3></div><span class="tag" id="cDshTag">DSH · 检测中</span></div>' +
     '<div style="margin-top:14px"><div class="small" style="margin-bottom:6px">目标与要求</div><textarea class="goal" id="cGoal" placeholder="例如：寻找 GCC 的户外零售连锁与分销商，优先有露营装备采购团队的客户。">' + esc(d.goal || '') + '</textarea></div>' +
     '<div class="grid3"><div><div class="small" style="margin-bottom:6px">目标区域</div><select class="inp" id="cRegion">' + REGIONS.map(function (r) { return '<option' + (r === d.region ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select></div>' +
     '<div><div class="small" style="margin-bottom:6px">目标数量</div><input class="inp" id="cQty" type="number" min="1" max="50" value="' + esc(d.qty) + '"></div>' +
     '<div><div class="small" style="margin-bottom:6px">任务类型</div><select class="inp" id="cType">' + TYPES.map(function (x) { return '<option' + (x === d.type ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div></div>' +
     '<label class="chk" style="margin-top:12px;display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" id="cAuth"' + (d.auth ? ' checked' : '') + '> 授权按此目标真实联系客户（仍需逐条人工复核；未授权只做研究与草稿）</label>' +
-    '<div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn" id="cSubmit">提交给 Codex ↗</button><button class="btn ghost" id="cBuild">生成简报</button><button class="btn ghost" id="cCopy">复制</button><button class="btn ghost" id="cDl">下载 .md</button><span class="note" id="cMsg" style="margin-left:auto"></span></div>' +
+    '<div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn" id="cDshSubmit" disabled>提交给 DSH ↗</button><button class="btn ghost" id="cSubmit">存为草稿</button><button class="btn ghost" id="cBuild">生成简报</button><button class="btn ghost" id="cCopy">复制</button><button class="btn ghost" id="cDl">下载 .md</button><span class="note" id="cMsg" style="margin-left:auto"></span></div>' +
     '<pre class="brief" id="cBrief" style="margin-top:14px">' + esc(brief) + '</pre>' +
     '</section>' +
     '<section class="card" style="margin-top:14px"><h3>最近提交 · ' + jobs.length + '</h3><div class="list">' + (jobs.length ? jobs.map(function (j) {
       return '<div class="job"><div class="b"><b>' + esc(j.goal.slice(0, 46)) + '</b><div class="small">' + esc(j.at) + ' · ' + esc(j.region) + ' · ' + j.qty + ' 家 · ' + esc(j.type) + (j.auth ? ' · 已授权' : '') + '</div></div><div style="display:flex;gap:6px"><button class="btn ghost" data-jobcopy="' + j.id + '">复制</button><button class="btn ghost" data-jobdel="' + j.id + '">删除</button></div></div>';
-    }).join('') : '<div class="empty">还没有提交记录</div>') + '</div></section>' + footer();
+    }).join('') : '<div class="empty">还没有提交记录</div>') + '</div></section>' +
+    '<section class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">DSH 任务队列 · <span id="cDshCount">—</span></h3><button class="btn ghost" id="cDshRefresh">刷新</button></div><div class="small" style="margin:6px 0 10px">桥接 http://127.0.0.1:8791 · 队列 E:/DSH/workbench-inbox · DSH 每 10 分钟取待办并回写结果</div><div class="list" id="cDshList"><div class="empty">检测中…</div></div></section>' + footer();
 }
 
 /* ---------- lock & display options ---------- */
@@ -721,10 +778,13 @@ function bindView() {
     var cs = $('#cSubmit'); if (cs) cs.onclick = function () {
       var r = buildBrief(); if (!r) return;
       var jobs = store('jobs', []); jobs.unshift({ id: 'j' + Date.now(), goal: r.o.goal, region: r.o.region, qty: r.o.qty, type: r.o.type, auth: r.o.auth, at: r.o.at, brief: r.brief });
-      jobs = jobs.slice(0, 8); save('jobs', jobs); save('brief', r.brief); render(); toast('任务简报已生成，可复制到 Codex 执行');
+      jobs = jobs.slice(0, 8); save('jobs', jobs); save('brief', r.brief); render(); toast('已存为草稿，可提交给 DSH 或复制到 Codex');
     };
     var cc = $('#cCopy'); if (cc) cc.onclick = function () { copyText(store('brief', '')); toast('已复制任务简报'); };
     var cd = $('#cDl'); if (cd) cd.onclick = function () { download('codex-task-' + Date.now() + '.md', store('brief', ''), 'text/markdown;charset=utf-8'); };
+    var dsb = $('#cDshSubmit'); if (dsb) dsb.onclick = function () { submitDsh(); };
+    var drf = $('#cDshRefresh'); if (drf) drf.onclick = function () { dshLoad(); };
+    dshStart();
   }
   if (v === 'assets') {
     var s1 = $('#copySha'); if (s1) s1.onclick = function () { copyText('26734da6e89d6c3e1c1aa7cf3958a8d8628bc47e50de03d932659ea622e618da'); };
@@ -802,7 +862,6 @@ function showGate(msg) {
   }
   showGate();
 })();
-
 </script>
 </body>
 </html>
