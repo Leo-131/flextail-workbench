@@ -537,6 +537,13 @@ function taskRow(t) {
   return '<div class="job"><div class="b"><b>' + esc((t.goal || '').slice(0, 52)) + '</b><div class="small">' + esc(t.createdAt) + ' · ' + esc(t.region) + ' · ' + t.qty + ' 家 · ' + esc(t.type) + '</div>' + sum + '</div><span class="tag" style="color:' + (done ? '#57d78d' : '#e2b055') + '">' + (done ? '已完成' : '待 DSH 处理') + '</span></div>';
 }
 function dshLoad() {
+  if (location.protocol === 'https:') {
+    var t = $('#cDshTag');
+    if (t) { t.textContent = '云端只读 · DSH 需本地打开 127.0.0.1:8791'; t.style.color = '#9aa6b2'; t.style.borderColor = 'rgba(154,166,178,.3)'; }
+    var b = $('#cDshSubmit'); if (b) b.disabled = true;
+    var l = $('#cDshList'); if (l) l.innerHTML = '<div class="empty">云端页面无法访问本机桥接。需要提交 DSH 时，用同一台电脑打开 http://127.0.0.1:8791/</div>';
+    return;
+  }
   dshReq('/api/health').then(function () {
     dshTag(true);
     return dshReq('/api/tasks');
