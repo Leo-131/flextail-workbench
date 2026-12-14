@@ -441,7 +441,6 @@ td.st{font-size:11.5px;white-space:nowrap}
 <aside id="drawer" class="drawer"></aside>
 <div id="toast" class="toast"></div>
 <script>
-'use strict';
 var EMB = /*__DATA__*/null;
 var DATA = EMB;
 var LSP = 'wb2.';
@@ -506,7 +505,7 @@ function rail() {
 }
 function crumb(parts) { return '<div class="crumb">' + parts.map(function (p, i) { return (i ? ' / ' : '') + '<b>' + p + '</b>'; }).join('') + '</div>'; }
 function footer() {
-  return '<div class="footer"><div><h4>数据来源</h4><p>账本：E:/系统/confirmed-outreach-*.json（' + DATA.months.length + ' 个月 · 分日账本；去重后 ' + DATA.months.map(function (m) { return m.title.replace(' 年 ', '-').replace(' 月', '') + ' ' + m.sent; }).join(' / ') + ' 家）</p><p>候选：E:/DSH/flextail-followups/new-outdoor-candidates-2026-12-10.csv（25 家） · A 层：a-classify.jsonl（59 条）</p><p>线程：E:/DSH/codex-thread-01a0ccb9/transcript.md（8,447 条）</p></div><div><h4>口径说明</h4><p>"确认触达"= 有发送凭证的唯一公司/集团；"有效"= 扣除已知退信与社媒拒收；送达、回复、商机为三层独立指标。</p><p>回复/回复率字段仅存在于工作台云端 live records，需登录同步；本页不推测、不填充。</p></div></div>';
+  return '<div class="footer"><div><h4>数据来源</h4><p>主口径：GPT 工作台月报（E:/系统/site-reply-sync-20261206/.sites-checkout/web，buildPeriodReport monthly，计算截至 ' + esc(DATA.meta.wsAsOf || '') + '）</p><p>本地账本：E:/系统/confirmed-outreach-*.json（仅作补充分批明细，含未核验发送；12 月 ' + nf(DATA.localRecords) + ' 条）</p><p>候选：E:/DSH/flextail-followups/new-outdoor-candidates-2026-12-10.csv（25 家） · A 层：a-classify.jsonl（59 条）</p></div><div><h4>口径说明</h4><p>“确认触达”= 工作台有时间证据的唯一客户；“回复事件”按收件时间计，人工/自动/未分类分开；跨月回复回归原发送月。</p><p>“待跟进回复客户”= 工作台历史待跟进 12 家；本地账本只用于 12 月批次核对，不并入工作台月报数字。</p></div></div>';
 }
 function pending(n) { return n == null ? '待同步' : nf(n); }
 
@@ -515,53 +514,48 @@ function reportView() {
   var m = M(state.month); var ms = months();
   var mi = -1; for (var i = 0; i < ms.length; i++) if (ms[i].key === m.key) mi = i;
   var prevM = mi > 0 ? ms[mi - 1] : null;
-  var ov = Object.assign({ replied: null, human: null, observed: null, effective: null }, store('sync.' + m.key, {}));
-  var replied = ov.replied != null ? Number(ov.replied) : null;
-  var rate = replied != null ? pct(replied, m.sent) : null;
-  var eff = ov.effective != null ? Number(ov.effective) : m.effective;
-  var maxDay = Math.max.apply(null, m.days.map(function (d) { return d.n; }).concat([1]));
   var delta = prevM && prevM.sent ? (m.sent - prevM.sent) / prevM.sent * 100 : null;
+  var maxSent = Math.max.apply(null, ms.map(function (x) { return x.sent; }).concat([1]));
+  var au = m.audited || { human: 0, auto: 0, uncat: 0, all: 0 };
 
   var kpi = '<section class="grid g4">' +
-    '<div class="card kpi green"><h3>触达家数</h3><div class="hint">本月账本去重 · ' + m.key + '</div><div class="n">' + nf(m.sent) + '<span class="u">家</span></div><div class="f">' + m.days.length + ' 个发送日 · 峰值 ' + nf(maxDay) + ' 家/日' + (delta != null ? ' · <span class="' + (delta >= 0 ? 'up' : 'warn') + '">较上月 ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</span>' : '') + '</div></div>' +
-    '<div class="card kpi"><h3>有效发送</h3><div class="hint">扣除退信 / 拒收</div><div class="n' + (eff == null ? ' pend' : '') + '">' + (eff == null ? '待同步' : nf(eff)) + '</div><div class="f ' + (eff == null ? 'warn' : 'up') + '">' + (eff == null ? '本地账本无送达核验字段' : '本地账本核对') + '</div></div>' +
-    '<div class="card kpi"><h3>回复（人工）</h3><div class="hint">队列 / 人工分开计</div><div class="n' + (replied == null ? ' pend' : '') + '">' + (replied == null ? '待同步' : nf(replied)) + '</div><div class="f ' + (replied == null ? 'warn' : 'up') + '">' + (replied == null ? '需工作台登录后同步' : '其中人工 ' + (ov.human != null ? nf(ov.human) : '—')) + '</div></div>' +
-    '<div class="card kpi lime"><h3>回复率</h3><div class="hint">回复 ÷ 触达</div><div class="n' + (rate == null ? ' pend' : '') + '">' + (rate || '待同步') + '</div><div class="f ' + (rate ? 'up' : 'warn') + '">' + (rate ? '按本地触达口径' : '同口径需云端观察窗口') + '</div></div>' +
+    '<div class="card kpi green"><h3>确认触达</h3><div class="hint">工作台月报 · ' + m.key + '</div><div class="n">' + nf(m.sent) + '<span class="u">家</span></div><div class="f">' + (delta != null ? '较上月 <span class="' + (delta >= 0 ? 'up' : 'warn') + '">' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</span>' : '工作台 buildPeriodReport') + '</div></div>' +
+    '<div class="card kpi"><h3>发现客户</h3><div class="hint">本期进入客户池</div><div class="n">' + nf(m.discovered) + '</div><div class="f">待核验池 746 家 · 新加坡专项 500 家</div></div>' +
+    '<div class="card kpi"><h3>回复事件</h3><div class="hint">队列 / 人工分开计</div><div class="n">' + nf(m.replyEvents) + '</div><div class="f">人工 ' + au.human + ' · 自动 ' + au.auto + ' · 未分类 ' + au.uncat + '</div></div>' +
+    '<div class="card kpi lime"><h3>回复率</h3><div class="hint">队列累计回复 ÷ 触达</div><div class="n">' + (m.replyRate != null ? m.replyRate + '%' : '—') + '</div><div class="f">队列累计回复 ' + nf(m.queueReplied) + ' 家 · 核验覆盖待补齐</div></div>' +
     '</section>';
 
-  var daily = '<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>每日触达</h3><span class="small">' + m.days.length + ' 个批次 · 共 ' + nf(m.sent) + ' 家</span></div><div class="days">' +
-    m.days.map(function (d) { return '<div class="dcol" title="' + d.d + ' · ' + d.n + ' 家"><span class="n">' + d.n + '</span><div class="b" style="height:' + Math.round(d.n / maxDay * 88) + 'px"></div><span class="l">' + d.d.slice(5) + '</span></div>'; }).join('') + '</div></div>';
+  var rhythm = '<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>月度触达节奏</h3><span class="small">工作台月报口径 · 点击切换月份</span></div><div class="days">' +
+    ms.map(function (x) { return '<div class="dcol clickable" data-m="' + x.key + '" title="' + x.title + ' · ' + x.sent + ' 家"><span class="n">' + x.sent + '</span><div class="b" style="height:' + Math.round(x.sent / maxSent * 88) + 'px;' + (x.key === m.key ? 'background:var(--green)' : 'opacity:.55') + '"></div><span class="l">' + x.key.slice(5) + '</span></div>'; }).join('') + '</div>' +
+    '<div class="note" style="margin-top:8px">工作台 10→11 月发送从 360 降到 119；12 月其数据快照内暂无确认触达，本地账本另有 12 月批次（见记录页，含未核验发送）。</div></div>';
 
-  var chans = '<div class="card"><h3>渠道分解</h3><div class="hint">触达 ÷ 渠道 · 回复字段待云端同步</div><table style="margin-top:6px"><thead><tr><th>渠道</th><th class="num">触达</th><th class="num">占比</th><th class="num">回复</th></tr></thead><tbody>' +
-    m.channels.map(function (c) { return '<tr class="clickable" data-co="" data-ch="' + c.key + '"><td><span class="' + chCls(c.key) + '">' + chName(c.key) + '</span></td><td class="num">' + nf(c.n) + '</td><td class="num">' + pct(c.n, m.sent) + '</td><td class="num" style="color:var(--dim)">—</td></tr>'; }).join('') +
-    '</tbody></table><div class="note" style="margin-top:10px">企业邮箱占 ' + (m.channels[0] ? pct(m.channels[0].n, m.sent) : '—') + '，是本月主渠道。</div>' +
+  var chans = '<div class="card"><h3>渠道分解</h3><div class="hint">工作台月报 · 本期发送客户 ÷ 回复事件</div><table style="margin-top:6px"><thead><tr><th>渠道</th><th class="num">触达</th><th class="num">占比</th><th class="num">回复事件</th><th class="num">队列回复</th><th class="num">核验覆盖</th></tr></thead><tbody>' +
+    (m.channels.length ? m.channels.map(function (c) { return '<tr class="clickable" data-co="" data-ch="' + c.key + '"><td><span class="' + chCls(c.key) + '">' + chName(c.key) + '</span></td><td class="num">' + nf(c.n) + '</td><td class="num">' + pct(c.n, m.sent) + '</td><td class="num">' + nf(c.replyEvents) + '</td><td class="num">' + nf(c.queueReplied) + '</td><td class="num" style="color:var(--dim)">' + esc(c.coverage || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--dim)">本期无确认发送</td></tr>') +
+    '</tbody></table><div class="note" style="margin-top:10px">' + (m.channels[0] ? chName(m.channels[0].key) + ' 占 ' + pct(m.channels[0].n, m.sent) + '，是本月主渠道。' : '本期工作台无确认发送记录。') + '</div>' +
     (prevM ? '<div class="hr"></div><div class="small" style="margin-bottom:2px">与 ' + prevM.title + '（' + nf(prevM.sent) + ' 家）对比</div><table><thead><tr><th>渠道</th><th class="num">本月</th><th class="num">上月</th><th class="num">变化</th></tr></thead><tbody>' +
       m.channels.map(function (c) { var pv = 0; prevM.channels.forEach(function (x) { if (x.key === c.key) pv = x.n; }); var d = c.n - pv; return '<tr><td>' + chName(c.key) + '</td><td class="num">' + c.n + '</td><td class="num" style="color:var(--dim)">' + pv + '</td><td class="num" style="color:' + (d >= 0 ? 'var(--green)' : '#ef7f78') + '">' + (d >= 0 ? '+' : '') + d + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
 
-  var countries = '<div class="card"><h3>国家分布</h3><div class="hint">Top 10 · 本月 · 点击查看记录</div><div style="margin-top:8px">' +
-    m.countries.slice(0, 10).map(function (c) { return '<div class="rowbar clickable" data-co="' + esc(c.name) + '"><span class="lab">' + esc(c.name) + '</span><div class="bar lime"><i style="width:' + Math.round(c.n / m.countries[0].n * 100) + '%"></i></div><span class="v">' + nf(c.n) + '</span></div>'; }).join('') + '</div>' +
+  var countries = '<div class="card"><h3>国家分布</h3><div class="hint">Top 10 · 本月确认触达</div><div style="margin-top:8px">' +
+    (m.countries.length ? m.countries.slice(0, 10).map(function (c) { return '<div class="rowbar clickable" data-co="' + esc(c.name) + '"><span class="lab">' + esc(c.name) + '</span><div class="bar lime"><i style="width:' + Math.round(c.n / m.countries[0].n * 100) + '%"></i></div><span class="v">' + nf(c.n) + '</span></div>'; }).join('') : '<div class="empty">本期工作台无国家数据</div>') + '</div>' +
     (m.countries.length > 10 ? '<div class="small" style="margin-top:6px">其余 ' + (m.countries.length - 10) + ' 个国家/地区合计 ' + nf(m.countries.slice(10).reduce(function (a, b) { return a + b.n; }, 0)) + ' 家</div>' : '') + '</div>';
 
-  var sync = '<div class="card"><h3>回复与观察 · 手动同步</h3><div class="hint">填入云端月报数字后自动计算回复率（只存本机/浏览器）</div><div class="fields">' +
-    '<div><label>回复数</label><input class="inp" id="fReplied" type="number" min="0" value="' + (ov.replied == null ? '' : ov.replied) + '"></div>' +
-    '<div><label>其中人工</label><input class="inp" id="fHuman" type="number" min="0" value="' + (ov.human == null ? '' : ov.human) + '"></div>' +
-    '<div><label>有效发送</label><input class="inp" id="fEff" type="number" min="0" value="' + (ov.effective == null ? '' : ov.effective) + '"></div>' +
-    '<div><label>完成观察家数</label><input class="inp" id="fObs" type="number" min="0" value="' + (ov.observed == null ? '' : ov.observed) + '"></div></div>' +
-    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="btnSync">保存</button><button class="btn ghost" id="btnClearSync">清除</button><button class="btn ghost" id="btnCopySummary">复制月报摘要</button></div>' +
-    '<div class="note" style="margin-top:10px">观察完成率：' + (ov.observed != null ? pct(ov.observed, m.sent) : '—') + ' ｜ 回复率：' + (rate || '—') + '</div></div>';
+  var replyCard = '<div class="card"><h3>回复客户 · 工作台</h3><div class="hint">本月有进展 ' + m.newProgress + ' 家 · 历史待跟进 ' + m.backlog + ' 家 · 日期待核实 ' + m.datePending + ' 家</div>' +
+    '<div class="note" style="margin-top:10px">工作台把“有回复的客户”与“回复事件”分开统计：' + m.key + ' 收到回复事件 ' + nf(m.replyEvents) + ' 个，其中人工 ' + au.human + '、自动 ' + au.auto + '、未分类 ' + au.uncat + '；跨月回复回归原发送月，不补记本月。</div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="btnCopySummary">复制月报摘要</button><button class="btn ghost" data-view="todo">查看待跟进回复</button></div></div>';
 
-  var attribution = '<div class="card"><h3>归因与诊断</h3><div class="hint">与云端月报 schemas 对齐</div><dl class="kv" style="margin-top:10px">' +
-    '<dt>触达批次</dt><dd>' + m.days.length + ' 个（按 executionDate）</dd><dt>账本文件</dt><dd>' + m.files + ' 个分日 confirmed-outreach</dd>' +
-    '<dt>队列回复</dt><dd>待同步</dd><dt>人工回复</dt><dd>' + (ov.human != null ? nf(ov.human) : '待同步') + '</dd>' +
+  var attribution = '<div class="card"><h3>归因与诊断</h3><div class="hint">与工作台月报 schemas 对齐</div><dl class="kv" style="margin-top:10px">' +
+    '<dt>报表计算截至</dt><dd>' + esc(DATA.meta.wsAsOf || '—') + '</dd>' +
+    '<dt>数据来源</dt><dd class="mono">site-reply-sync-20261206/.sites-checkout</dd>' +
+    '<dt>队列累计回复</dt><dd>' + nf(m.queueReplied) + ' 家</dd><dt>可审计回复</dt><dd>' + nf(au.all) + ' 个（人工 ' + au.human + ' / 自动 ' + au.auto + ' / 未分类 ' + au.uncat + '）</dd>' +
     '<dt>回复率口径</dt><dd>rates.replyRate / observedRates.replyRate</dd><dt>观察窗口</dt><dd>workbench live records</dd></dl>' +
-    '<div class="note" style="margin-top:10px">云端 <span class="mono">buildPeriodReport(records,{type:"monthly",anchor,asOf})</span> 输出 period / metrics / replyDiagnostics / cohort / observation / rates / attribution / channels；本地只复现其中的 period、channels.sent、cohort.sent。</div></div>';
+    '<div class="note" style="margin-top:10px">工作台 <span class="mono">buildPeriodReport(records,{type:"monthly",anchor,asOf})</span> 输出 period / metrics / replyDiagnostics / cohort / observation / rates / attribution / channels；本页数字直接取自其 2026-12-14 计算快照。</div></div>';
 
   return crumb(['报表', '月报']) + '<h1>月报</h1><div class="sub">' + m.title + ' · 周期锚点 ' + m.anchor + '</div>' +
-    '<div class="period"><span class="pill g">report=monthly</span><span class="pill">period=' + m.anchor + '</span><span class="pill">口径：分日账本去重</span><span class="flag">回复字段需登录同步</span></div>' +
+    '<div class="period"><span class="pill g">report=monthly</span><span class="pill">period=' + m.anchor + '</span><span class="pill">口径：工作台月报</span><span class="flag">与工作台数字一致</span></div>' +
     '<div class="months">' + ms.map(function (x) { return '<button class="mtab' + (x.key === m.key ? ' on' : '') + '" data-m="' + x.key + '">' + x.title + '</button>'; }).join('') + '</div>' +
-    kpi + daily + '<div class="sec"><h2>结构分解</h2><span>渠道 · 国家 · 回复诊断</span></div>' +
+    kpi + rhythm + '<div class="sec"><h2>结构分解</h2><span>渠道 · 国家 · 回复诊断</span></div>' +
     '<section class="grid g21">' + chans + countries + '</section>' +
-    '<section class="grid g2" style="margin-top:12px">' + sync + attribution + '</section>' + footer();
+    '<section class="grid g2" style="margin-top:12px">' + replyCard + attribution + '</section>' + footer();
 }
 
 /* ---------- overview ---------- */
@@ -572,29 +566,34 @@ function overviewView() {
   var colmap = { email: '#5aa9e6', instagram: '#d97fb0', facebook: '#8b9df0', linkedin: '#7fd3e8', website_form: '#cfc39a' };
   var acc = 0;
   var stops = DATA.channels.map(function (c) { var a = acc / chSum * 360; acc += c.n; var b = acc / chSum * 360; return (colmap[c.key] || '#888') + ' ' + a + 'deg ' + b + 'deg'; }).join(',');
+  var m12 = M('2026-12');
+  var monthsMax = Math.max.apply(null, months().map(function (x) { return x.sent; }).concat([1]));
   return crumb(['概览']) + '<h1>客户开发系统</h1><div class="sub">GCC / 东南亚 / 欧洲 B2B 代理与分销开发 · 目标 ' + nf(k.target) + ' 家</div>' +
-    '<div class="period"><span class="pill g">数据截止 ' + DATA.meta.ledgerDate + '</span><span class="pill">生成 ' + DATA.meta.builtAt + '</span><span class="pill">Asia/Shanghai</span></div>' +
+    '<div class="period"><span class="pill g">工作台报表 ' + esc(DATA.meta.wsAsOf || '') + '</span><span class="pill">本地账本 ' + DATA.meta.ledgerDate + '</span><span class="pill">Asia/Shanghai</span></div>' +
     '<section class="hero" style="margin-top:18px"><div class="card"><div class="ringwrap"><div class="ring"><svg viewBox="0 0 200 200"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19c37d"/><stop offset="1" stop-color="#7fe0b4"/></linearGradient></defs><circle class="c" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="12"/><circle class="p" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="12" stroke-dasharray="' + (C * done).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg></div><div class="ringtxt"><b>' + nf(k.confirmed) + '</b><span>确认触达 / ' + nf(k.target) + '</span></div></div><div class="small" style="text-align:center">完成 ' + pct(k.confirmed, k.target) + ' · 剩余 ' + nf(k.remaining) + ' 家</div></div>' +
     '<div class="card"><div class="funnel">' +
     '<div class="frow"><span class="lab">初筛候选</span><div class="bar"><i style="width:100%"></i></div><span class="v">' + nf(f.pool) + '</span></div>' +
     '<div class="frow"><span class="lab">历史重复</span><div class="bar"><i style="width:' + Math.round(f.dup / f.pool * 100) + '%;background:#5a5f5f"></i></div><span class="v">' + nf(f.dup) + '</span></div>' +
     '<div class="frow"><span class="lab">待核验</span><div class="bar lime"><i style="width:' + Math.round(f.pending / f.pool * 100) + '%"></i></div><span class="v">' + nf(f.pending) + '</span></div>' +
     '<div class="frow"><span class="lab">已确认触达</span><div class="bar"><i style="width:' + Math.round(f.sent / f.pool * 100) + '%"></i></div><span class="v">' + nf(f.sent) + '</span></div></div>' +
-    '<div class="hlth"><div><b style="color:var(--green)">' + nf(k.effective) + '</b><span>有效触达</span></div><div><b style="color:var(--lime)">' + nf(k.remaining) + '</b><span>剩余缺口</span></div><div><b>' + nf(k.failed) + '</b><span>已知失败</span></div><div><b>' + DATA.replies.length + '</b><span>待跟进回复</span></div></div></div></section>' +
-    '<div class="sec"><h2>渠道与结构</h2><span>截至 ' + DATA.meta.ledgerDate + ' · 本月 ' + nf(DATA.kpi.confirmed) + ' 条 · 点击进入记录</span></div>' +
+    '<div class="hlth"><div><b style="color:var(--green)">' + nf(k.confirmed) + '</b><span>累计确认触达</span></div><div><b style="color:var(--lime)">' + nf(k.remaining) + '</b><span>剩余缺口</span></div><div><b>' + nf(k.replyEvents) + '</b><span>累计回复事件</span></div><div><b>' + nf(k.replies) + '</b><span>待跟进回复客户</span></div></div></div></section>' +
+    '<div class="sec"><h2>渠道与结构</h2><span>工作台 3 个月合计 ' + nf(k.confirmed) + ' 家 · 点击进入记录</span></div>' +
     '<section class="grid g2">' +
     '<div class="card"><h3>渠道构成</h3><div class="donutwrap"><div class="donut" style="background:conic-gradient(' + stops + ')"></div><div class="legend">' +
     DATA.channels.map(function (c) { return '<div class="clickable" data-ch="' + c.key + '" style="display:flex;align-items:center;gap:6px;min-width:190px"><i style="background:' + (colmap[c.key] || '#888') + '"></i><span style="flex:1">' + chName(c.key) + '</span><span style="color:var(--dim)">' + pct(c.n, chSum) + '</span><b style="margin-left:8px">' + nf(c.n) + '</b></div>'; }).join('') +
-    '</div></div><div class="note" style="margin-top:12px">' + DATA.channels.map(function (c) { return chName(c.key) + ' ' + c.n; }).join(' · ') + '</div></div>' +
-    '<div class="card"><h3>国家分布</h3><div class="hint">Top ' + DATA.countries.length + ' / 共 ' + DATA.countries.length + ' 个国家地区</div><div style="margin-top:8px">' +
+    '</div></div><div class="note" style="margin-top:12px">工作台口径：企业邮箱占 ' + pct((DATA.channels[0] || {}).n, chSum) + '，Instagram 11 月集中发送 78 位。</div></div>' +
+    '<div class="card"><h3>国家分布</h3><div class="hint">Top ' + Math.min(8, DATA.countries.length) + ' / 共 ' + DATA.countries.length + ' 个国家地区</div><div style="margin-top:8px">' +
     DATA.countries.slice(0, 8).map(function (c) { return '<div class="rowbar clickable" data-co="' + esc(c.name) + '"><span class="lab">' + esc(c.name) + '</span><div class="bar"><i style="width:' + Math.round(c.n / DATA.countries[0].n * 100) + '%"></i></div><span class="v">' + nf(c.n) + '</span></div>'; }).join('') +
     '</div></div></section>' +
     '<section class="grid g3" style="margin-top:12px">' +
-    '<div class="card"><h3>发送时段</h3><div class="hint">本地时间 · 14:00–05:59' + (DATA.hours.some(function (h) { return h.n > 0; }) ? '' : ' · 本批账本无时间字段') + '</div>' + (DATA.hours.some(function (h) { return h.n > 0; }) ? '<div class="days" style="height:96px">' + DATA.hours.filter(function (h) { return h.n > 0; }).map(function (h) { var mx = Math.max.apply(null, DATA.hours.map(function (x) { return x.n; }).concat([1])); return '<div class="dcol" title="' + h.h + ' 时 · ' + h.n + ' 家"><span class="n">' + h.n + '</span><div class="b" style="height:' + Math.round(h.n / mx * 70) + 'px"></div><span class="l">' + h.h + '</span></div>'; }).join('') + '</div>' : '<div class="empty">等待账本写入发送时间</div>') + '</div>' +
-    '<div class="card"><h3>送达核验</h3><div class="hint">' + nf(DATA.kpi.confirmed) + ' 条记录 · 本地账本字段</div><table style="margin-top:6px"><tbody>' + DATA.deliv.map(function (d) { return '<tr><td><span class="st ' + (/bounced/.test(d.key) ? 'bad' : (/pending|not_/.test(d.key) ? 'wait' : 'ok')) + '">' + esc(DZH[d.key] || d.name) + '</span></td><td class="num">' + d.n + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<div class="card"><h3>月度节奏</h3><div class="hint">工作台月报 · 确认触达</div><div class="days" style="height:110px">' +
+    months().map(function (x) { return '<div class="dcol clickable" data-m="' + x.key + '" title="' + x.title + ' · ' + x.sent + ' 家"><span class="n">' + x.sent + '</span><div class="b" style="height:' + Math.max(4, Math.round(x.sent / monthsMax * 66)) + 'px;' + (x.key === '2026-12' ? 'opacity:.4' : '') + '"></div><span class="l">' + x.key.slice(5) + '</span></div>'; }).join('') +
+    '</div><div class="note" style="margin-top:8px">12 月工作台快照内 0 家；本地账本另有 ' + nf(DATA.localRecords) + ' 条待核验发送。</div></div>' +
+    '<div class="card"><h3>回复与转化</h3><div class="hint">工作台可审计回复 · 人工/自动分开</div><dl class="kv" style="margin-top:8px">' +
+    '<dt>累计回复事件</dt><dd>' + nf(k.replyEvents) + '</dd><dt>人工</dt><dd>' + nf(k.human) + '</dd><dt>自动</dt><dd>' + nf(k.auto) + '</dd><dt>未分类</dt><dd>' + nf(k.uncat) + '</dd><dt>待跟进回复客户</dt><dd>' + nf(k.replies) + '</dd><dt>回复率</dt><dd>' + (k.replyRate != null ? k.replyRate.toFixed(1) + '%' : '—') + '</dd></dl></div>' +
     '<div class="card"><h3>渠道健康</h3><div class="hint">人工核验状态</div><div class="list" style="margin-top:8px">' +
     [['阿里企业邮箱', '需重新登录', 'bad'], ['Instagram', '账号丢失 / 12-09 恢复', 'warn'], ['Facebook', '需重新登录', 'bad'], ['客户工作台', '约 8 小时过期', 'warn']].map(function (x) { return '<div style="display:flex;justify-content:space-between"><span>' + x[0] + '</span><span class="st ' + x[2] + '">' + x[1] + '</span></div>'; }).join('') +
-    '</div><div class="hlth" style="margin-top:12px"><div><b style="color:var(--green)">' + pct(k.effective, k.confirmed) + '</b><span>有效送达率</span></div><div><b>' + pct(k.failed, k.confirmed) + '</b><span>退信率</span></div><div><b>' + nf(DATA.replies.length) + '</b><span>待跟进回复</span></div><div><b style="color:var(--amber)">待同步</b><span>回复率（需登录）</span></div></div></div></section>' + footer();
+    '</div><div class="hlth" style="margin-top:12px"><div><b style="color:var(--green)">' + nf(DATA.localRecords) + '</b><span>本地待核验发送</span></div><div><b>' + nf(k.replies) + '</b><span>待跟进回复</span></div><div><b style="color:var(--amber)">待同步</b><span>12 月月报</span></div><div><b>' + nf(m12.discovered) + '</b><span>12 月发现</span></div></div></div></section>' + footer();
 }
 
 /* ---------- leads ---------- */
@@ -646,7 +645,7 @@ function recordsView() {
   var countries = {}; all.forEach(function (r) { countries[cty(r.g)] = 1; }); countries = Object.keys(countries).sort();
   var follow = store('follow', {});
   function sortTh(key, label, cls) { var on = state.sortKey === key; return '<th class="' + (cls || '') + (on ? ' sorted' : '') + '" data-sort="' + key + '">' + label + (on ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }
-  return crumb(['记录', '已触达明细']) + '<h1>记录</h1><div class="sub">' + '截至 ' + (DATA.meta.ledgerDate || '') + ' · 本月 ' + all.length + ' 条确认触达 · 搜索 / 过滤 / 排序 / 导出</div>' +
+  return crumb(['记录', '已触达明细']) + '<h1>记录</h1><div class="sub">本地账本 ' + (DATA.meta.ledgerDate || '') + ' · ' + all.length + ' 条（含未核验发送，非工作台口径） · 搜索 / 过滤 / 排序 / 导出</div>' +
     '<section class="card" style="margin-top:16px"><div class="filters">' +
     '<input class="inp" id="rq" placeholder="搜索公司 / 域名" value="' + esc(state.q) + '">' +
     '<select class="inp" id="rc"><option value="">全部国家</option>' + countries.map(function (c) { return '<option' + (state.country === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
@@ -684,7 +683,7 @@ function todoView() {
       '<button class="btn ghost" data-del="' + t.id + '" style="align-self:start">删除</button></div>'; }).join('') +
     '</div><div style="display:flex;gap:8px;margin-top:12px"><input class="inp" id="newTodo" placeholder="新增任务，如：核对 12-10 批次退信"><button class="btn" id="addTodo">添加</button></div></div>' +
     '<div class="card"><h3>待跟进回复 · ' + DATA.replies.length + ' 条</h3><div class="list" style="margin-top:10px">' +
-    DATA.replies.map(function (r) { return '<div class="li"><span class="tag p2">' + esc(r.channel) + '</span><div class="b"><b>' + esc(r.who) + '</b> · ' + esc(r.where) + '<div class="small">' + esc(r.ask) + '</div><div class="st ok" style="margin-top:2px">→ ' + esc(r.action) + '</div><button class="btn ghost" style="margin-top:6px" data-copy="' + esc(DRAFTS[r.who] || '') + '">复制英文草稿</button></div></div>'; }).join('') +
+    DATA.replies.map(function (r) { return '<div class="li"><span class="tag p2">' + esc(r.channel) + '</span><div class="b"><b>' + esc(r.who) + '</b> · ' + esc(r.where) + '<div class="small">' + esc(r.ask) + '</div><div class="st ok" style="margin-top:2px">→ ' + esc(r.action) + '</div>' + (DRAFTS[r.who] ? '<button class="btn ghost" style="margin-top:6px" data-copy="' + esc(DRAFTS[r.who]) + '">复制英文草稿</button>' : '') + '</div></div>'; }).join('') +
     '</div><div class="note" style="margin-top:10px">完整草稿：<span class="mono">E:/DSH/flextail-followups/reply-drafts-2026-12-10.md</span></div></div></section>' +
     '<section class="card" style="margin-top:12px"><h3>风险与合规边界</h3><div class="note" style="margin-top:8px">· 平台风控：Instagram 账号丢失、阿里企业邮箱 / Facebook 需重新登录；退信 / DMARC 与社媒拒收已计 5 条。<br>· 合规红线（Codex 12-07 起明确）：不做无邀约批量群发；不抓 LinkedIn 私人邮箱；不使用保存的密码自动登录来绕过风控；只使用公开商务邮箱，触达前逐条核验身份。</div></section>' + footer();
 }
